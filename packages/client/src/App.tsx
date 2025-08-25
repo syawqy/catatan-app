@@ -5,10 +5,17 @@ import type { AppType } from '../../server/src/index';
 const client = hc<AppType>('/');
 const api = client.api; // Shortcut
 
-type Catatan = Awaited<ReturnType<typeof api.catatan.$get>> extends { json: infer T } ? T[number] : never;
+type InferResponse<T> =
+  T extends (...args: any[]) => Promise<infer R>
+    ? R extends Response
+      ? Awaited<ReturnType<R['json']>>
+      : never
+    : never
+
+type Catatan = InferResponse<typeof client.api.catatan.$get>;
 
 function App() {
-  const [catatan, setCatatan] = useState<Catatan[]>([]);
+  const [catatan, setCatatan] = useState<Catatan>([]);
   const judulRef = useRef<HTMLInputElement>(null);
   const isiRef = useRef<HTMLTextAreaElement>(null);
 
@@ -40,8 +47,8 @@ function App() {
     if (res.ok) {
       // Refresh data setelah berhasil
       ambilData();
-      judulRef.current.value = "";
-      isiRef.current.value = "";
+      if (judulRef.current) judulRef.current.value = "";
+      if (isiRef.current) isiRef.current.value = "";
     } else {
       const error = await res.json();
       alert(`Gagal menambahkan catatan: ${error.message}`);
